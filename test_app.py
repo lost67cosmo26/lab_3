@@ -9,10 +9,10 @@ class SimpleTest(unittest.TestCase):
     def test_home_page(self):
         res = self.client.get('/')
         self.assertEqual(res.status_code, 200)
-        self.assertIn('g-recaptcha', res.get_data(as_text=True))
+        self.assertIn('data:image/png;base64,', res.get_data(as_text=True))
 
-    def test_missing_captcha(self):
-        res = self.client.post('/api/process', data={})
+    def test_wrong_captcha(self):
+        res = self.client.post('/api/process', data={'captcha': 'WRONG'})
         self.assertEqual(res.status_code, 400)
 
 

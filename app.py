@@ -1,11 +1,10 @@
 import io
 import os
-import json
 import base64
-import urllib.request
-import urllib.parse
-from flask import Flask, render_template, request, jsonify
-from PIL import Image
+import random
+import string
+from flask import Flask, render_template, request, jsonify, session
+from PIL import Image, ImageDraw, ImageFont
 import numpy as np
 import matplotlib
 
@@ -18,39 +17,43 @@ app = Flask(
     __name__,
     template_folder=os.path.join(BASE_DIR, 'templates')
 )
+app.secret_key = os.environ.get('SECRET_KEY', 'change-this-secret-key-987654321')
 app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024
 
-# Официальные тестовые ключи Google reCAPTCHA v2 (всегда проходят проверку)
-DEFAULT_SITE_KEY = '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI'
-DEFAULT_SECRET_KEY = '6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe'
 
+def generate_captcha_image() -> str:
+    """Генерирует код капчи, сохраняет в сессию и возвращает картинку в base64."""
+    chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    code = ''.join(random.choices(chars, k=5))
+    session['captcha_code'] = code
 
-def get_site_key() -> str:
-    return os.environ.get('RECAPTCHA_SITE_KEY', DEFAULT_SITE_KEY)
+    width, height = 160, 50
+    img = Image.new('RGB', (width, height), color=(245, 247, 250))
+    draw = ImageDraw.Draw(img)
 
+    # Случайные линии-помехи
+    for _ in range(6):
+        x1, y1 = random.randint(0, width), random.randint(0, height)
+        x2, y2 = random.randint(0, width), random.randint(0, height)
+        color = (random.randint(120, 200), random.randint(120, 200), random.randint(120, 200))
+        draw.line([(x1, y1), (x2, y2)], fill=color, width=2)
 
-def verify_recaptcha(token: str, remote_ip: str = None) -> bool:
-    if not token:
-        return False
+    # Случайные точки-шум
+    for _ in range(120):
+        x, y = random.randint(0, width - 1), random.randint(0, height - 1)
+        draw.point((x, y), fill=(random.randint(80, 180), random.randint(80, 180), random.randint(80, 180)))
 
-    secret_key = os.environ.get('RECAPTCHA_SECRET_KEY', DEFAULT_SECRET_KEY)
-    url = 'https://google.com'
-    payload = {
-        'secret': secret_key,
-        'response': token
-    }
-    if remote_ip:
-        payload['remoteip'] = remote_ip
+    # Отрисовка символов со сдвигом
+    font = ImageFont.load_default(size=26)
+    for i, ch in enumerate(code):
+        x = 18 + i * 26 + random.randint(-3, 3)
+        y = 10 + random.randint(-5, 5)
+        text_color = (random.randint(10, 90), random.randint(10, 90), random.randint(10, 120))
+        draw.text((x, y), ch, font=font, fill=text_color)
 
-    data = urllib.parse.urlencode(payload).encode('utf-8')
-    req = urllib.request.Request(url, data=data, method='POST')
-
-    try:
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            result = json.loads(resp.read().decode('utf-8'))
-            return bool(result.get('success'))
-    except Exception:
-        return False
+    buf = io.BytesIO()
+    img.save(buf, format='PNG')
+    return base64.b64encode(buf.getvalue()).decode('utf-8')
 
 
 def image_to_base64(img: Image.Image) -> str:
@@ -82,30 +85,44 @@ def create_histogram_base64(img: Image.Image, title: str) -> str:
 
 @app.route('/')
 def index():
-    return render_template('index.html', site_key=get_site_key())
+    captcha_img = generate_captcha_image()
+    return render_template('index.html', captcha_img=captcha_img)
+
+
+@app.route('/api/captcha', methods=['GET'])
+def refresh_captcha():
+    return jsonify({'captcha_img': generate_captcha_image()})
 
 
 @app.route('/api/process', methods=['POST'])
 def process_image():
-    token = request.form.get('g-recaptcha-response', '')
-    if not verify_recaptcha(token, request.remote_addr):
-        return jsonify({'error': 'Проверка Google reCAPTCHA не пройдена'}), 400
+    user_code = request.form.get('captcha', '').strip().upper()
+    expected_code = session.get('captcha_code')
+
+    if not expected_code or user_code != expected_code:
+        return jsonify({
+            'error': 'Неверный код с картинки',
+            'captcha_img': generate_captcha_image()
+        }), 400
+
+    # Обновляем капчу сразу после успешной проверки (одноразовый код)
+    new_captcha = generate_captcha_image()
 
     if 'image' not in request.files or request.files['image'].filename == '':
-        return jsonify({'error': 'Файл не выбран'}), 400
+        return jsonify({'error': 'Файл не выбран', 'captcha_img': new_captcha}), 400
 
     try:
         scale = float(request.form.get('scale', 1.0))
         if not (0.1 <= scale <= 10.0):
             raise ValueError
     except ValueError:
-        return jsonify({'error': 'Масштаб должен быть от 0.1 до 10'}), 400
+        return jsonify({'error': 'Масштаб должен быть от 0.1 до 10', 'captcha_img': new_captcha}), 400
 
     try:
         orig_img = Image.open(request.files['image'].stream)
         orig_img.load()
     except Exception:
-        return jsonify({'error': 'Ошибка чтения изображения'}), 400
+        return jsonify({'error': 'Ошибка чтения изображения', 'captcha_img': new_captcha}), 400
 
     new_w = max(1, int(orig_img.width * scale))
     new_h = max(1, int(orig_img.height * scale))
@@ -117,7 +134,8 @@ def process_image():
         'original_hist': create_histogram_base64(orig_img, 'Распределение цветов (исходное)'),
         'resized_hist': create_histogram_base64(resized_img, f'Распределение цветов ({scale}x)'),
         'original_size': f"{orig_img.width}x{orig_img.height}",
-        'resized_size': f"{new_w}x{new_h}"
+        'resized_size': f"{new_w}x{new_h}",
+        'captcha_img': new_captcha
     })
 
 
