@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Масштабирование и гистограмма цветов</title>
+    <title>РњР°СЃС€С‚Р°Р±РёСЂРѕРІР°РЅРёРµ Рё РіРёСЃС‚РѕРіСЂР°РјРјР° С†РІРµС‚РѕРІ</title>
     <script src="https://cloudflare.com" async defer></script>
     <style>
         body { font-family: Arial, sans-serif; max-width: 1000px; margin: 30px auto; padding: 0 20px; }
@@ -16,16 +16,16 @@
     </style>
 </head>
 <body>
-    <h1>Изменение масштаба изображения и анализ цветов</h1>
+    <h1>РР·РјРµРЅРµРЅРёРµ РјР°СЃС€С‚Р°Р±Р° РёР·РѕР±СЂР°Р¶РµРЅРёСЏ Рё Р°РЅР°Р»РёР· С†РІРµС‚РѕРІ</h1>
 
     <form id="uploadForm">
         <div class="form-group">
-            <label for="image">Выберите изображение:</label>
+            <label for="image">Р’С‹Р±РµСЂРёС‚Рµ РёР·РѕР±СЂР°Р¶РµРЅРёРµ:</label>
             <input type="file" id="image" name="image" accept="image/*" required>
         </div>
 
         <div class="form-group">
-            <label for="scale">Коэффициент масштаба (например, 0.5 или 2.0):</label>
+            <label for="scale">РљРѕСЌС„С„РёС†РёРµРЅС‚ РјР°СЃС€С‚Р°Р±Р° (РЅР°РїСЂРёРјРµСЂ, 0.5 РёР»Рё 2.0):</label>
             <input type="number" id="scale" name="scale" step="0.1" min="0.1" max="10" value="0.5" required>
         </div>
 
@@ -33,23 +33,23 @@
             <div class="cf-turnstile" data-sitekey="{{ site_key }}"></div>
         </div>
 
-        <button type="submit">Обработать</button>
+        <button type="submit">РћР±СЂР°Р±РѕС‚Р°С‚СЊ</button>
         <div id="errorMsg" class="error"></div>
     </form>
 
     <div id="results" class="grid" style="display: none;">
         <div class="card">
-            <h3>Исходное изображение (<span id="origSize"></span>)</h3>
-            <img id="origImg" alt="Исходное">
-            <h4>График цветов (исходное)</h4>
-            <img id="origHist" alt="Гистограмма исходного">
+            <h3>РСЃС…РѕРґРЅРѕРµ РёР·РѕР±СЂР°Р¶РµРЅРёРµ (<span id="origSize"></span>)</h3>
+            <img id="origImg" alt="РСЃС…РѕРґРЅРѕРµ">
+            <h4>Р“СЂР°С„РёРє С†РІРµС‚РѕРІ (РёСЃС…РѕРґРЅРѕРµ)</h4>
+            <img id="origHist" alt="Р“РёСЃС‚РѕРіСЂР°РјРјР° РёСЃС…РѕРґРЅРѕРіРѕ">
         </div>
 
         <div class="card">
-            <h3>Изменённое изображение (<span id="resSize"></span>)</h3>
-            <img id="resImg" alt="Изменённое">
-            <h4>График цветов (результат)</h4>
-            <img id="resHist" alt="Гистограмма результата">
+            <h3>РР·РјРµРЅС‘РЅРЅРѕРµ РёР·РѕР±СЂР°Р¶РµРЅРёРµ (<span id="resSize"></span>)</h3>
+            <img id="resImg" alt="РР·РјРµРЅС‘РЅРЅРѕРµ">
+            <h4>Р“СЂР°С„РёРє С†РІРµС‚РѕРІ (СЂРµР·СѓР»СЊС‚Р°С‚)</h4>
+            <img id="resHist" alt="Р“РёСЃС‚РѕРіСЂР°РјРјР° СЂРµР·СѓР»СЊС‚Р°С‚Р°">
         </div>
     </div>
 
@@ -75,7 +75,7 @@
                 }
 
                 if (!response.ok) {
-                    errorMsg.textContent = data.error || 'Ошибка обработки';
+                    errorMsg.textContent = data.error || 'РћС€РёР±РєР° РѕР±СЂР°Р±РѕС‚РєРё';
                     return;
                 }
 
@@ -88,7 +88,7 @@
 
                 document.getElementById('results').style.display = 'grid';
             } catch (err) {
-                errorMsg.textContent = 'Ошибка соединения с сервером';
+                errorMsg.textContent = 'РћС€РёР±РєР° СЃРѕРµРґРёРЅРµРЅРёСЏ СЃ СЃРµСЂРІРµСЂРѕРј';
             }
         });
     </script>

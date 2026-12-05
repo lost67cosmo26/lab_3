@@ -20,8 +20,8 @@ app = Flask(
 )
 app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024
 
-# Официальные тестовые ключи Cloudflare для локальной разработки и тестов.
-# Боевые ключи подхватываются из переменных окружения WSGI-файла.
+# РћС„РёС†РёР°Р»СЊРЅС‹Рµ С‚РµСЃС‚РѕРІС‹Рµ РєР»СЋС‡Рё Cloudflare РґР»СЏ Р»РѕРєР°Р»СЊРЅРѕР№ СЂР°Р·СЂР°Р±РѕС‚РєРё Рё С‚РµСЃС‚РѕРІ.
+# Р‘РѕРµРІС‹Рµ РєР»СЋС‡Рё РїРѕРґС…РІР°С‚С‹РІР°СЋС‚СЃСЏ РёР· РїРµСЂРµРјРµРЅРЅС‹С… РѕРєСЂСѓР¶РµРЅРёСЏ WSGI-С„Р°Р№Р»Р°.
 TURNSTILE_SITE_KEY = os.environ.get('TURNSTILE_SITE_KEY', '1x00000000000000000000AA')
 TURNSTILE_SECRET_KEY = os.environ.get('TURNSTILE_SECRET_KEY', '1x0000000000000000000000000000000AA')
 
@@ -64,8 +64,8 @@ def create_histogram_base64(img: Image.Image, title: str) -> str:
         ax.plot(bins[:-1], hist, color=color, label=label, alpha=0.8)
 
     ax.set_title(title)
-    ax.set_xlabel('Интенсивность (0–255)')
-    ax.set_ylabel('Пиксели')
+    ax.set_xlabel('РРЅС‚РµРЅСЃРёРІРЅРѕСЃС‚СЊ (0вЂ“255)')
+    ax.set_ylabel('РџРёРєСЃРµР»Рё')
     ax.legend()
     ax.grid(True, linestyle='--', alpha=0.4)
     plt.tight_layout()
@@ -85,23 +85,23 @@ def index():
 def process_image():
     token = request.form.get('cf-turnstile-response', '')
     if not verify_turnstile(token, request.remote_addr):
-        return jsonify({'error': 'Проверка Cloudflare Turnstile не пройдена'}), 400
+        return jsonify({'error': 'РџСЂРѕРІРµСЂРєР° Cloudflare Turnstile РЅРµ РїСЂРѕР№РґРµРЅР°'}), 400
 
     if 'image' not in request.files or request.files['image'].filename == '':
-        return jsonify({'error': 'Файл не выбран'}), 400
+        return jsonify({'error': 'Р¤Р°Р№Р» РЅРµ РІС‹Р±СЂР°РЅ'}), 400
 
     try:
         scale = float(request.form.get('scale', 1.0))
         if not (0.1 <= scale <= 10.0):
             raise ValueError
     except ValueError:
-        return jsonify({'error': 'Масштаб должен быть от 0.1 до 10'}), 400
+        return jsonify({'error': 'РњР°СЃС€С‚Р°Р± РґРѕР»Р¶РµРЅ Р±С‹С‚СЊ РѕС‚ 0.1 РґРѕ 10'}), 400
 
     try:
         orig_img = Image.open(request.files['image'].stream)
         orig_img.load()
     except Exception:
-        return jsonify({'error': 'Ошибка чтения изображения'}), 400
+        return jsonify({'error': 'РћС€РёР±РєР° С‡С‚РµРЅРёСЏ РёР·РѕР±СЂР°Р¶РµРЅРёСЏ'}), 400
 
     new_w = max(1, int(orig_img.width * scale))
     new_h = max(1, int(orig_img.height * scale))
@@ -110,8 +110,8 @@ def process_image():
     return jsonify({
         'original_image': image_to_base64(orig_img),
         'resized_image': image_to_base64(resized_img),
-        'original_hist': create_histogram_base64(orig_img, 'Распределение цветов (исходное)'),
-        'resized_hist': create_histogram_base64(resized_img, f'Распределение цветов ({scale}x)'),
+        'original_hist': create_histogram_base64(orig_img, 'Р Р°СЃРїСЂРµРґРµР»РµРЅРёРµ С†РІРµС‚РѕРІ (РёСЃС…РѕРґРЅРѕРµ)'),
+        'resized_hist': create_histogram_base64(resized_img, f'Р Р°СЃРїСЂРµРґРµР»РµРЅРёРµ С†РІРµС‚РѕРІ ({scale}x)'),
         'original_size': f"{orig_img.width}x{orig_img.height}",
         'resized_size': f"{new_w}x{new_h}"
     })
