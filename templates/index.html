@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>Масштабирование и гистограмма цветов</title>
-    <script src="https://cloudflare.com" async defer></script>
+    <script src="https://google.com" async defer></script>
     <style>
         body { font-family: Arial, sans-serif; max-width: 1000px; margin: 30px auto; padding: 0 20px; }
         .form-group { margin-bottom: 15px; }
@@ -30,7 +30,7 @@
         </div>
 
         <div class="form-group">
-            <div class="cf-turnstile" data-sitekey="{{ site_key }}"></div>
+            <div class="g-recaptcha" data-sitekey="{{ site_key }}"></div>
         </div>
 
         <button type="submit">Обработать</button>
@@ -70,8 +70,8 @@
                 });
                 const data = await response.json();
 
-                if (window.turnstile) {
-                    turnstile.reset();
+                if (window.grecaptcha) {
+                    grecaptcha.reset();
                 }
 
                 if (!response.ok) {

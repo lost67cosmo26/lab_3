@@ -20,19 +20,23 @@ app = Flask(
 )
 app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024
 
-# Официальные тестовые ключи Cloudflare для локальной разработки и тестов.
-# Боевые ключи подхватываются из переменных окружения WSGI-файла.
-TURNSTILE_SITE_KEY = os.environ.get('TURNSTILE_SITE_KEY', '1x00000000000000000000AA')
-TURNSTILE_SECRET_KEY = os.environ.get('TURNSTILE_SECRET_KEY', '1x0000000000000000000000000000000AA')
+# Официальные тестовые ключи Google reCAPTCHA v2 (всегда проходят проверку)
+DEFAULT_SITE_KEY = '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI'
+DEFAULT_SECRET_KEY = '6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe'
 
 
-def verify_turnstile(token: str, remote_ip: str = None) -> bool:
+def get_site_key() -> str:
+    return os.environ.get('RECAPTCHA_SITE_KEY', DEFAULT_SITE_KEY)
+
+
+def verify_recaptcha(token: str, remote_ip: str = None) -> bool:
     if not token:
         return False
 
-    url = 'https://cloudflare.com'
+    secret_key = os.environ.get('RECAPTCHA_SECRET_KEY', DEFAULT_SECRET_KEY)
+    url = 'https://google.com'
     payload = {
-        'secret': TURNSTILE_SECRET_KEY,
+        'secret': secret_key,
         'response': token
     }
     if remote_ip:
@@ -78,14 +82,14 @@ def create_histogram_base64(img: Image.Image, title: str) -> str:
 
 @app.route('/')
 def index():
-    return render_template('index.html', site_key=TURNSTILE_SITE_KEY)
+    return render_template('index.html', site_key=get_site_key())
 
 
 @app.route('/api/process', methods=['POST'])
 def process_image():
-    token = request.form.get('cf-turnstile-response', '')
-    if not verify_turnstile(token, request.remote_addr):
-        return jsonify({'error': 'Проверка Cloudflare Turnstile не пройдена'}), 400
+    token = request.form.get('g-recaptcha-response', '')
+    if not verify_recaptcha(token, request.remote_addr):
+        return jsonify({'error': 'Проверка Google reCAPTCHA не пройдена'}), 400
 
     if 'image' not in request.files or request.files['image'].filename == '':
         return jsonify({'error': 'Файл не выбран'}), 400
