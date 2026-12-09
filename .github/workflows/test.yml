@@ -1,9 +1,11 @@
-name: Tests
+name: Tests and Deploy
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [ "main" ]
 
 jobs:
-  test:
+  test-and-deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -12,3 +14,10 @@ jobs:
           python-version: '3.12'
       - run: pip install flask pillow numpy matplotlib
       - run: python -m unittest
+
+      - name: Deploy to PythonAnywhere
+        if: success()
+        env:
+          PA_API_TOKEN: ${{ secrets.PA_API_TOKEN }}
+          PA_USERNAME: M1dn1ght
+        run:

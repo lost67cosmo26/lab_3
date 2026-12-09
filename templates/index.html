@@ -5,12 +5,14 @@
     <title>Масштабирование и гистограмма цветов</title>
     <style>
         body { font-family: Arial, sans-serif; max-width: 1000px; margin: 30px auto; padding: 0 20px; }
+        fieldset { border: 1px solid #bbb; border-radius: 8px; padding: 20px; margin-bottom: 25px; }
+        legend { font-weight: bold; font-size: 1.1em; padding: 0 8px; }
         .form-group { margin-bottom: 15px; }
         label { display: block; font-weight: bold; margin-bottom: 5px; }
         .captcha-box { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
         .captcha-box img { border: 1px solid #bbb; border-radius: 4px; }
         .error { color: red; margin-top: 10px; font-weight: bold; }
-        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 30px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
         .card { border: 1px solid #ccc; padding: 15px; border-radius: 8px; text-align: center; }
         .card img { max-width: 100%; height: auto; border: 1px solid #eee; }
         button { padding: 8px 16px; cursor: pointer; }
@@ -19,45 +21,51 @@
 <body>
     <h1>Изменение масштаба изображения и анализ цветов</h1>
 
-    <form id="uploadForm">
-        <div class="form-group">
-            <label for="image">Выберите изображение:</label>
-            <input type="file" id="image" name="image" accept="image/*" required>
-        </div>
-
-        <div class="form-group">
-            <label for="scale">Коэффициент масштаба (например, 0.5 или 2.0):</label>
-            <input type="number" id="scale" name="scale" step="0.1" min="0.1" max="10" value="0.5" required>
-        </div>
-
-        <div class="form-group">
-            <label for="captcha">Введите символы с картинки:</label>
-            <div class="captcha-box">
-                <img id="captchaImg" src="data:image/png;base64,{{ captcha_img }}" alt="Капча">
-                <button type="button" id="refreshCaptcha">Обновить</button>
+    <fieldset>
+        <legend>Параметры обработки изображения</legend>
+        <form id="uploadForm">
+            <div class="form-group">
+                <label for="image">Выберите изображение:</label>
+                <input type="file" id="image" name="image" accept="image/*" required>
             </div>
-            <input type="text" id="captcha" name="captcha" maxlength="5" required autocomplete="off">
-        </div>
 
-        <button type="submit">Обработать</button>
-        <div id="errorMsg" class="error"></div>
-    </form>
+            <div class="form-group">
+                <label for="scale">Коэффициент масштаба (например, 0.5 или 2.0):</label>
+                <input type="number" id="scale" name="scale" step="0.1" min="0.1" max="10" value="0.5" required>
+            </div>
 
-    <div id="results" class="grid" style="display: none;">
-        <div class="card">
-            <h3>Исходное изображение (<span id="origSize"></span>)</h3>
-            <img id="origImg" alt="Исходное">
-            <h4>График цветов (исходное)</h4>
-            <img id="origHist" alt="Гистограмма исходного">
-        </div>
+            <div class="form-group">
+                <label for="captcha">Введите символы с картинки:</label>
+                <div class="captcha-box">
+                    <img id="captchaImg" src="data:image/png;base64,{{ captcha_img }}" alt="Капча">
+                    <button type="button" id="refreshCaptcha">Обновить</button>
+                </div>
+                <input type="text" id="captcha" name="captcha" maxlength="5" required autocomplete="off">
+            </div>
 
-        <div class="card">
-            <h3>Изменённое изображение (<span id="resSize"></span>)</h3>
-            <img id="resImg" alt="Изменённое">
-            <h4>График цветов (результат)</h4>
-            <img id="resHist" alt="Гистограмма результата">
+            <button type="submit">Обработать</button>
+            <div id="errorMsg" class="error"></div>
+        </form>
+    </fieldset>
+
+    <fieldset id="resultsFieldset" style="display: none;">
+        <legend>Результаты обработки и гистограммы цветов</legend>
+        <div class="grid">
+            <div class="card">
+                <h3>Исходное изображение (<span id="origSize"></span>)</h3>
+                <img id="origImg" alt="Исходное">
+                <h4>График цветов (исходное)</h4>
+                <img id="origHist" alt="Гистограмма исходного">
+            </div>
+
+            <div class="card">
+                <h3>Изменённое изображение (<span id="resSize"></span>)</h3>
+                <img id="resImg" alt="Изменённое">
+                <h4>График цветов (результат)</h4>
+                <img id="resHist" alt="Гистограмма результата">
+            </div>
         </div>
-    </div>
+    </fieldset>
 
     <script>
         const form = document.getElementById('uploadForm');
@@ -102,7 +110,7 @@
                 document.getElementById('origHist').src = 'data:image/png;base64,' + data.original_hist;
                 document.getElementById('resHist').src = 'data:image/png;base64,' + data.resized_hist;
 
-                document.getElementById('results').style.display = 'grid';
+                document.getElementById('resultsFieldset').style.display = 'block';
             } catch (err) {
                 errorMsg.textContent = 'Ошибка соединения с сервером';
             }
