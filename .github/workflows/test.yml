@@ -20,17 +20,37 @@ jobs:
         env:
           PA_API_TOKEN: ${{ secrets.PA_API_TOKEN }}
           PA_USERNAME: M1dn1ght
+        run: name: Tests and Deploy
+
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install flask pillow numpy matplotlib
+      - run: python -m unittest
+
+      - name: Deploy to PythonAnywhere
+        if: success()
+        env:
+          PA_API_TOKEN: ${{ secrets.PA_API_TOKEN }}
+          PA_USERNAME: m1dn1ght
         run: |
-          # Запускаем обновление git pull в консоли PythonAnywhere
-          CONSOLE_ID=$(curl -s -X POST \
+          curl -f -s -S -X POST \
             -H "Authorization: Token $PA_API_TOKEN" \
             -H "Content-Type: application/json" \
             -d '{"executable": "bash", "arguments": ["-c", "cd ~/mysite && git pull"]}' \
-            "https://pythonanywhere.com" | python3 -c "import sys, json; print(json.load(sys.stdin)['id'])")
+            "https://pythonanywhere.com"
 
           sleep 5
 
-          # Перезагружаем веб-приложение
-          curl -s -X POST \
+          curl -f -s -S -X POST \
             -H "Authorization: Token $PA_API_TOKEN" \
             "https://pythonanywhere.com"
