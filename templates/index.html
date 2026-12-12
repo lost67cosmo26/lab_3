@@ -16,9 +16,8 @@
         .card { border: 1px solid #ccc; padding: 15px; border-radius: 8px; text-align: center; }
         .card img { max-width: 100%; height: auto; border: 1px solid #eee; }
         button { padding: 8px 16px; cursor: pointer; }
-        .mouse-panel { background: #f8f9fa; padding: 12px; border-radius: 6px; font-size: 0.95em; }
+        .mouse-panel { background: #f8f9fa; padding: 12px; border-radius: 6px; font-size: 0.95em; text-align: center; }
         .mouse-panel span { font-weight: bold; color: #0056b3; }
-        .log-box { max-height: 120px; overflow-y: auto; background: #fff; border: 1px solid #ddd; padding: 8px; margin-top: 10px; font-family: monospace; font-size: 0.85em; }
     </style>
 </head>
 <body>
@@ -78,12 +77,14 @@
             </div>
         </div>
 
-        <div class="mouse-panel" style="margin-top: 20px;">
-            <strong>Собранные данные о движении мыши на момент отправки:</strong><br>
-            Всего зафиксировано точек: <span id="resMouseCount">0</span> |
-            Общая дистанция: <span id="resMouseDist">0</span> px |
-            Средняя скорость: <span id="resMouseSpeed">0</span> px/сек
-            <div id="mouseLog" class="log-box"></div>
+        <div class="card" style="margin-top: 20px;">
+            <h3>Статистика и график движения мыши</h3>
+            <p class="mouse-panel">
+                Зафиксировано точек: <span id="resMouseCount">0</span> |
+                Общая дистанция: <span id="resMouseDist">0</span> px |
+                Средняя скорость: <span id="resMouseSpeed">0</span> px/сек
+            </p>
+            <img id="mousePlotImg" alt="График движения мыши">
         </div>
     </fieldset>
 
@@ -93,7 +94,6 @@
         const captchaImg = document.getElementById('captchaImg');
         const captchaInput = document.getElementById('captcha');
 
-        // Переменные для сбора статистики мыши
         let lastX = null;
         let lastY = null;
         let totalDistance = 0;
@@ -115,9 +115,8 @@
             lastY = y;
             moveCount++;
 
-            // Сохраняем последние 30 точек траектории
-            trajectory.push({ x, y, t: ((Date.now() - startTime) / 1000).toFixed(2) });
-            if (trajectory.length > 30) {
+            trajectory.push({ x, y });
+            if (trajectory.length > 150) {
                 trajectory.shift();
             }
 
@@ -172,14 +171,11 @@
                 document.getElementById('origHist').src = 'data:image/png;base64,' + data.original_hist;
                 document.getElementById('resHist').src = 'data:image/png;base64,' + data.resized_hist;
 
-                // Вывод собранной статистики мыши
                 const stats = data.mouse_stats || mousePayload;
                 document.getElementById('resMouseCount').textContent = stats.count;
                 document.getElementById('resMouseDist').textContent = stats.distance;
                 document.getElementById('resMouseSpeed').textContent = stats.speed;
-
-                const logLines = (stats.points || []).map(p => `[${p.t}с] X: ${p.x}, Y: ${p.y}`);
-                document.getElementById('mouseLog').textContent = 'Последние координаты:\n' + logLines.join('  ->  ');
+                document.getElementById('mousePlotImg').src = 'data:image/png;base64,' + data.mouse_plot;
 
                 document.getElementById('resultsFieldset').style.display = 'block';
             } catch (err) {

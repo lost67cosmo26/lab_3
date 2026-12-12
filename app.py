@@ -89,10 +89,35 @@ def create_histogram_base64(img: Image.Image, title: str) -> str:
     plt.close(fig)
     return base64.b64encode(buf.getvalue()).decode('utf-8')
 
+def create_mouse_plot_base64(points: list) -> str:
+    """Строит график траектории движения мыши по координатам X и Y."""
+    fig, ax = plt.subplots(figsize=(6, 3.2), dpi=100)
+
+    if points:
+        xs = [p.get('x', 0) for p in points]
+        ys = [p.get('y', 0) for p in points]
+        ax.plot(xs, ys, color='#0056b3', linewidth=1.8, alpha=0.8, label='Траектория')
+        ax.scatter(xs[0], ys[0], color='green', s=50, zorder=5, label='Старт')
+        ax.scatter(xs[-1], ys[-1], color='red', s=50, zorder=5, label='Финиш')
+        ax.invert_yaxis()  # Координата Y на экране растёт сверху вниз
+        ax.legend()
+    else:
+        ax.text(0.5, 0.5, 'Движения мыши не зафиксированы', ha='center', va='center')
+
+    ax.set_title('График траектории движения мыши')
+    ax.set_xlabel('Координата X (px)')
+    ax.set_ylabel('Координата Y (px)')
+    ax.grid(True, linestyle='--', alpha=0.4)
+    plt.tight_layout()
+
+    buf = io.BytesIO()
+    plt.savefig(buf, format='PNG')
+    plt.close(fig)
+    return base64.b64encode(buf.getvalue()).decode('utf-8')
+
 @app.route('/')
 def index():
-    captcha_img = generate_captcha_image()
-    return render_template('index.html', captcha_img=captcha_img)
+    return render_template('index.html', captcha_img=generate_captcha_image())
 
 @app.route('/api/captcha', methods=['GET'])
 def refresh_captcha():
@@ -131,11 +156,12 @@ def process_image():
     new_h = max(1, int(orig_img.height * scale))
     resized_img = orig_img.resize((new_w, new_h), Image.Resampling.LANCZOS)
 
-    # Получаем собранную статистику движений мыши с клиента
     try:
         mouse_stats = json.loads(request.form.get('mouse_stats', '{}'))
     except Exception:
         mouse_stats = {}
+
+    mouse_plot = create_mouse_plot_base64(mouse_stats.get('points', []))
 
     return jsonify({
         'original_image': image_to_base64(orig_img),
@@ -145,7 +171,8 @@ def process_image():
         'original_size': f"{orig_img.width}x{orig_img.height}",
         'resized_size': f"{new_w}x{new_h}",
         'captcha_img': new_captcha,
-        'mouse_stats': mouse_stats
+        'mouse_stats': mouse_stats,
+        'mouse_plot': mouse_plot
     })
 
 if __name__ == '__main__':
