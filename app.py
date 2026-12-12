@@ -1,8 +1,8 @@
 import io
 import os
+import json
 import base64
 import random
-import string
 from flask import Flask, render_template, request, jsonify, session
 from PIL import Image, ImageDraw, ImageFont
 import numpy as np
@@ -20,47 +20,54 @@ app = Flask(
 app.secret_key = os.environ.get('SECRET_KEY', 'change-this-secret-key-987654321')
 app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024
 
+def get_captcha_font(size: int = 30):
+    font_paths = [
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+        'C:\\Windows\\Fonts\\arialbd.ttf',
+        'arial.ttf'
+    ]
+    for path in font_paths:
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
 
 def generate_captcha_image() -> str:
-    """Генерирует код капчи, сохраняет в сессию и возвращает картинку в base64."""
     chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
     code = ''.join(random.choices(chars, k=5))
     session['captcha_code'] = code
 
-    width, height = 160, 50
+    width, height = 170, 55
     img = Image.new('RGB', (width, height), color=(245, 247, 250))
     draw = ImageDraw.Draw(img)
 
-    # Случайные линии-помехи
-    for _ in range(6):
+    for _ in range(4):
         x1, y1 = random.randint(0, width), random.randint(0, height)
         x2, y2 = random.randint(0, width), random.randint(0, height)
-        color = (random.randint(120, 200), random.randint(120, 200), random.randint(120, 200))
+        color = (random.randint(150, 210), random.randint(150, 210), random.randint(150, 210))
         draw.line([(x1, y1), (x2, y2)], fill=color, width=2)
 
-    # Случайные точки-шум
-    for _ in range(120):
+    for _ in range(80):
         x, y = random.randint(0, width - 1), random.randint(0, height - 1)
-        draw.point((x, y), fill=(random.randint(80, 180), random.randint(80, 180), random.randint(80, 180)))
+        draw.point((x, y), fill=(random.randint(100, 180), random.randint(100, 180), random.randint(100, 180)))
 
-    # Отрисовка символов со сдвигом
-    font = ImageFont.load_default(size=26)
+    font = get_captcha_font(30)
     for i, ch in enumerate(code):
-        x = 18 + i * 26 + random.randint(-3, 3)
-        y = 10 + random.randint(-5, 5)
-        text_color = (random.randint(10, 90), random.randint(10, 90), random.randint(10, 120))
+        x = 15 + i * 30 + random.randint(-2, 2)
+        y = 10 + random.randint(-4, 4)
+        text_color = (random.randint(10, 80), random.randint(10, 80), random.randint(10, 110))
         draw.text((x, y), ch, font=font, fill=text_color)
 
     buf = io.BytesIO()
     img.save(buf, format='PNG')
     return base64.b64encode(buf.getvalue()).decode('utf-8')
 
-
 def image_to_base64(img: Image.Image) -> str:
     buf = io.BytesIO()
     img.save(buf, format='PNG')
     return base64.b64encode(buf.getvalue()).decode('utf-8')
-
 
 def create_histogram_base64(img: Image.Image, title: str) -> str:
     arr = np.array(img.convert('RGB'))
@@ -82,17 +89,14 @@ def create_histogram_base64(img: Image.Image, title: str) -> str:
     plt.close(fig)
     return base64.b64encode(buf.getvalue()).decode('utf-8')
 
-
 @app.route('/')
 def index():
     captcha_img = generate_captcha_image()
     return render_template('index.html', captcha_img=captcha_img)
 
-
 @app.route('/api/captcha', methods=['GET'])
 def refresh_captcha():
     return jsonify({'captcha_img': generate_captcha_image()})
-
 
 @app.route('/api/process', methods=['POST'])
 def process_image():
@@ -105,7 +109,6 @@ def process_image():
             'captcha_img': generate_captcha_image()
         }), 400
 
-    # Обновляем капчу сразу после успешной проверки (одноразовый код)
     new_captcha = generate_captcha_image()
 
     if 'image' not in request.files or request.files['image'].filename == '':
@@ -128,6 +131,12 @@ def process_image():
     new_h = max(1, int(orig_img.height * scale))
     resized_img = orig_img.resize((new_w, new_h), Image.Resampling.LANCZOS)
 
+    # Получаем собранную статистику движений мыши с клиента
+    try:
+        mouse_stats = json.loads(request.form.get('mouse_stats', '{}'))
+    except Exception:
+        mouse_stats = {}
+
     return jsonify({
         'original_image': image_to_base64(orig_img),
         'resized_image': image_to_base64(resized_img),
@@ -135,9 +144,9 @@ def process_image():
         'resized_hist': create_histogram_base64(resized_img, f'Распределение цветов ({scale}x)'),
         'original_size': f"{orig_img.width}x{orig_img.height}",
         'resized_size': f"{new_w}x{new_h}",
-        'captcha_img': new_captcha
+        'captcha_img': new_captcha,
+        'mouse_stats': mouse_stats
     })
-
 
 if __name__ == '__main__':
     app.run(debug=True)

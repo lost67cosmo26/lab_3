@@ -16,10 +16,22 @@
         .card { border: 1px solid #ccc; padding: 15px; border-radius: 8px; text-align: center; }
         .card img { max-width: 100%; height: auto; border: 1px solid #eee; }
         button { padding: 8px 16px; cursor: pointer; }
+        .mouse-panel { background: #f8f9fa; padding: 12px; border-radius: 6px; font-size: 0.95em; }
+        .mouse-panel span { font-weight: bold; color: #0056b3; }
+        .log-box { max-height: 120px; overflow-y: auto; background: #fff; border: 1px solid #ddd; padding: 8px; margin-top: 10px; font-family: monospace; font-size: 0.85em; }
     </style>
 </head>
 <body>
     <h1>Изменение масштаба изображения и анализ цветов</h1>
+
+    <fieldset>
+        <legend>Отслеживание активности мыши (в реальном времени)</legend>
+        <div class="mouse-panel">
+            Текущие координаты: <span id="liveCoords">0, 0</span> |
+            Событий движения: <span id="liveCount">0</span> |
+            Пройдено пикселей: <span id="liveDistance">0</span> px
+        </div>
+    </fieldset>
 
     <fieldset>
         <legend>Параметры обработки изображения</legend>
@@ -49,7 +61,7 @@
     </fieldset>
 
     <fieldset id="resultsFieldset" style="display: none;">
-        <legend>Результаты обработки и гистограммы цветов</legend>
+        <legend>Результаты обработки и статистика</legend>
         <div class="grid">
             <div class="card">
                 <h3>Исходное изображение (<span id="origSize"></span>)</h3>
@@ -65,6 +77,14 @@
                 <img id="resHist" alt="Гистограмма результата">
             </div>
         </div>
+
+        <div class="mouse-panel" style="margin-top: 20px;">
+            <strong>Собранные данные о движении мыши на момент отправки:</strong><br>
+            Всего зафиксировано точек: <span id="resMouseCount">0</span> |
+            Общая дистанция: <span id="resMouseDist">0</span> px |
+            Средняя скорость: <span id="resMouseSpeed">0</span> px/сек
+            <div id="mouseLog" class="log-box"></div>
+        </div>
     </fieldset>
 
     <script>
@@ -72,6 +92,39 @@
         const errorMsg = document.getElementById('errorMsg');
         const captchaImg = document.getElementById('captchaImg');
         const captchaInput = document.getElementById('captcha');
+
+        // Переменные для сбора статистики мыши
+        let lastX = null;
+        let lastY = null;
+        let totalDistance = 0;
+        let moveCount = 0;
+        let startTime = Date.now();
+        let trajectory = [];
+
+        document.addEventListener('mousemove', (e) => {
+            const x = e.clientX;
+            const y = e.clientY;
+
+            if (lastX !== null && lastY !== null) {
+                const dx = x - lastX;
+                const dy = y - lastY;
+                totalDistance += Math.sqrt(dx * dx + dy * dy);
+            }
+
+            lastX = x;
+            lastY = y;
+            moveCount++;
+
+            // Сохраняем последние 30 точек траектории
+            trajectory.push({ x, y, t: ((Date.now() - startTime) / 1000).toFixed(2) });
+            if (trajectory.length > 30) {
+                trajectory.shift();
+            }
+
+            document.getElementById('liveCoords').textContent = `${x}, ${y}`;
+            document.getElementById('liveCount').textContent = moveCount;
+            document.getElementById('liveDistance').textContent = Math.round(totalDistance);
+        });
 
         document.getElementById('refreshCaptcha').addEventListener('click', async () => {
             const resp = await fetch('/api/captcha');
@@ -84,7 +137,16 @@
             e.preventDefault();
             errorMsg.textContent = '';
 
+            const elapsedSec = Math.max((Date.now() - startTime) / 1000, 0.1);
+            const mousePayload = {
+                count: moveCount,
+                distance: Math.round(totalDistance),
+                speed: Math.round(totalDistance / elapsedSec),
+                points: trajectory
+            };
+
             const formData = new FormData(form);
+            formData.append('mouse_stats', JSON.stringify(mousePayload));
 
             try {
                 const response = await fetch('/api/process', {
@@ -109,6 +171,15 @@
                 document.getElementById('resImg').src = 'data:image/png;base64,' + data.resized_image;
                 document.getElementById('origHist').src = 'data:image/png;base64,' + data.original_hist;
                 document.getElementById('resHist').src = 'data:image/png;base64,' + data.resized_hist;
+
+                // Вывод собранной статистики мыши
+                const stats = data.mouse_stats || mousePayload;
+                document.getElementById('resMouseCount').textContent = stats.count;
+                document.getElementById('resMouseDist').textContent = stats.distance;
+                document.getElementById('resMouseSpeed').textContent = stats.speed;
+
+                const logLines = (stats.points || []).map(p => `[${p.t}с] X: ${p.x}, Y: ${p.y}`);
+                document.getElementById('mouseLog').textContent = 'Последние координаты:\n' + logLines.join('  ->  ');
 
                 document.getElementById('resultsFieldset').style.display = 'block';
             } catch (err) {
